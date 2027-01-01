@@ -53,6 +53,9 @@ import {
   assertLoopback, bootFailureCause, claudeSignedIn, dbMajorFromConfig, exposedPorts, exposureWarning, functionNames, lanDecision, functionsEnvText, imagePullAdvice, migrationsAgree,
   nextSteps, officeEnv, parseEnvLines, parsePort, planeUrls, preflightRefusals, remoteSpecifiers, selfhostConfigToml, vendorPlan,
 } from "../scripts/selfhost/lib.mjs";
+import {
+  DEMO_REPO_SLUG, pairLocalWorker, prepareDemoRepo, runDemoWorkerOnce, setupDemoMission,
+} from "../scripts/selfhost/bootstrap.mjs";
 
 const ROOT = dirname(dirname(fileURLToPath(import.meta.url)));
 const STATE = join(ROOT, ".selfhost");
@@ -154,7 +157,7 @@ function pidCommand(pid) {
 /* ── arguments ─────────────────────────────────────────────────────────── */
 
 function parseArgs(argv) {
-  const opts = { cmd: "up", founderEmail: "founder@example.com", vendorDeps: false, preflightOnly: false, apiPort: API_PORT, dbPort: DB_PORT, allowLan: false };
+  const opts = { cmd: "up", founderEmail: "founder@example.com", vendorDeps: false, preflightOnly: false, apiPort: API_PORT, dbPort: DB_PORT, allowLan: false, demo: false, noDemoMission: false };
   const rest = [...argv];
   if (rest[0] && !rest[0].startsWith("-")) opts.cmd = rest.shift();
   while (rest.length) {
@@ -171,13 +174,15 @@ function parseArgs(argv) {
     }
     else if (a === "--preflight-only") opts.preflightOnly = true;
     else if (a === "--allow-lan") opts.allowLan = true;
+    else if (a === "--demo") opts.demo = true;
+    else if (a === "--no-demo-mission") opts.noDemoMission = true;
     else if (a === "-h" || a === "--help") opts.cmd = "help";
     else throw new Refusal(`unknown argument ${JSON.stringify(a)} — see \`node bin/selfhost.mjs --help\``, EXIT.USAGE);
   }
   if (new Set([opts.apiPort, opts.dbPort, opts.dbPort - 2]).size !== 3) {
     throw new Refusal(`--api-port ${opts.apiPort} and --db-port ${opts.dbPort} collide (the database also uses --db-port minus 2 as its shadow port)`, EXIT.USAGE);
   }
-  if (!["up", "down", "reset", "status", "help"].includes(opts.cmd)) {
+  if (!["up", "quickstart", "down", "reset", "status", "help"].includes(opts.cmd)) {
     throw new Refusal(`unknown command ${JSON.stringify(opts.cmd)} — up, down, reset or status`, EXIT.USAGE);
   }
   return opts;
@@ -193,6 +198,7 @@ function probeMachine() {
     docker: { found: Boolean(which("docker")), daemon: false, detail: "" },
     claude: { found: false, detail: "", signedIn: null },
     morning: { found: false, detail: "" },
+    python3: { found: Boolean(which("python3")) },
   };
   if (probe.docker.found) {
     const r = run("docker", ["info", "--format", "{{.ServerVersion}}"], { timeoutMs: 20_000 });
@@ -227,16 +233,17 @@ function probeMachine() {
   return probe;
 }
 
-function preflight() {
+function preflight({ demo = false } = {}) {
   say("selfhost: preflight — checking this machine before anything is started");
   const probe = probeMachine();
-  const refusals = preflightRefusals(probe);
+  const refusals = preflightRefusals(probe, { demo });
   if (refusals.length) {
     for (const r of refusals) say(`  ✗ ${r.what} — ${r.why}\n    → ${r.fix}`);
     throw new Refusal(`NOT STARTED — ${refusals.length} thing(s) this machine is missing (above). Nothing was created.`, EXIT.MISSING);
   }
-  say(`  ✓ node ${process.version} (needs ${MIN_NODE_MAJOR}+) · docker ${probe.docker.detail} · claude ${probe.claude.detail}${probe.claude.signedIn ? " (signed in)" : ""} · ${probe.morning.detail}`);
-  if (probe.claude.signedIn !== true) say(CLAUDE_SIGNIN_UNCHECKED);
+  const claudeText = demo ? "skipped (--demo uses bundled scripted participant)" : `${probe.claude.detail}${probe.claude.signedIn ? " (signed in)" : ""}`;
+  say(`  ✓ node ${process.version} (needs ${MIN_NODE_MAJOR}+) · docker ${probe.docker.detail} · claude ${claudeText} · ${probe.morning.detail}`);
+  if (!demo && probe.claude.signedIn !== true) say(CLAUDE_SIGNIN_UNCHECKED);
   return probe;
 }
 
@@ -498,7 +505,7 @@ async function founderAndCompany(keys, urls, founderEmail) {
   const ws = list.json?.workspaces?.[0];
   if (list.status !== 200 || !ws?.id) throw new Refusal(`them first sign-in did not open a company (${list.status} ${list.text.slice(0, 300)})`);
   say(`  ✓ their sign-in reaches their company: ${ws.name || "(unnamed)"} · ${ws.id} · plan ${ws.plan}`);
-  return { email, workspace: ws };
+  return { email, workspace: ws, accessToken: access };
 }
 
 /* ── 7. the office ─────────────────────────────────────────────────────── */
@@ -559,11 +566,11 @@ function morningBin() {
 
 /* ── commands ──────────────────────────────────────────────────────────── */
 
-async function up(opts) {
-  preflight();
+async function up(opts, { printNext = true } = {}) {
+  preflight({ demo: opts.demo });
   if (opts.preflightOnly) {
     say("preflight: ok — nothing was started (--preflight-only)");
-    return EXIT.OK;
+    return { code: EXIT.OK, preflightOnly: true };
   }
   const urls = planeUrls({ apiPort: opts.apiPort });
   prepareProject({ founderEmail: opts.founderEmail, vendorDeps: opts.vendorDeps, urls, apiPort: opts.apiPort, dbPort: opts.dbPort });
@@ -587,10 +594,109 @@ async function up(opts) {
     ports_on_all_interfaces: exposed ? exposed.map((e) => e.hostPort) : null,
     project_id: PROJECT_ID,
   }, null, 2)}\n`);
-  for (const line of nextSteps({
-    officeUrl: urls.officeUrl, functionsUrl: urls.functionsUrl, founderEmail: founder.email,
-    passwordFile: rel(PASSWORD_FILE), morningBin: morningBin(),
-  })) say(line);
+  if (printNext) {
+    for (const line of nextSteps({
+      officeUrl: urls.officeUrl, functionsUrl: urls.functionsUrl, founderEmail: founder.email,
+      passwordFile: rel(PASSWORD_FILE), morningBin: morningBin(),
+    })) say(line);
+  }
+  return { code: EXIT.OK, urls, keys, founder };
+}
+
+async function quickstart(opts) {
+  // Ensure worker dependencies exist before preflight runs `morning --help`
+  const mDir = morningDir();
+  if (existsSync(join(mDir, "package.json")) && !existsSync(join(mDir, "node_modules"))) {
+    say("selfhost: installing worker dependencies (npm ci --prefix packages/morning)");
+    mkdirSync(LOGS, { recursive: true });
+    const inst = run("npm", ["ci", "--no-audit", "--no-fund", "--prefix", mDir], { timeoutMs: 600_000, log: join(LOGS, "morning-npm-ci.log") });
+    if (inst.code !== 0) throw new Refusal(`npm ci --prefix packages/morning failed:\n${tail(inst.out)}`);
+  }
+
+  const started = await up(opts, { printNext: false });
+  if (started.preflightOnly) return EXIT.OK;
+
+  const { urls, keys, founder } = started;
+  const mBin = morningBin();
+  if (!mBin) throw new Refusal("morning worker binary not found after preflight");
+
+  say("selfhost: pairing local worker on loopback");
+  await pairLocalWorker({
+    apiUrl: urls.apiUrl,
+    functionsUrl: urls.functionsUrl,
+    officeUrl: urls.officeUrl,
+    anonKey: keys.ANON_KEY,
+    accessToken: founder.accessToken,
+    workspaceId: founder.workspace.id,
+    morningBin: mBin,
+    fetchJson,
+    runCmd: run,
+  });
+  say(`  ✓ worker linked to workspace ${founder.workspace.id} (${urls.functionsUrl})`);
+
+  let demoMission = null;
+  let workerRun = null;
+  const demoRepoDir = join(STATE, "demo-repo");
+
+  if (!opts.noDemoMission) {
+    say("selfhost: preparing bundled demo repository and first mission");
+    prepareDemoRepo({
+      dir: demoRepoDir,
+      fixtureDir: join(mDir, "demo", "fixture"),
+      runCmd: run,
+    });
+    demoMission = await setupDemoMission({
+      apiUrl: urls.apiUrl,
+      functionsUrl: urls.functionsUrl,
+      officeUrl: urls.officeUrl,
+      anonKey: keys.ANON_KEY,
+      accessToken: founder.accessToken,
+      workspaceId: founder.workspace.id,
+      demo: opts.demo,
+      fetchJson,
+    });
+    say(`  ✓ registered ${DEMO_REPO_SLUG} · hired Demo Engineer · queued mission ${demoMission.missionId} (${demoMission.executor})`);
+    say(opts.demo
+      ? "selfhost: running bundled demo mission (scripted participant + independent stwin verifier; same-UID in .selfhost/demo-repo)"
+      : "selfhost: running first demo mission with Claude Code + independent stwin verifier (same-UID in .selfhost/demo-repo)");
+    workerRun = runDemoWorkerOnce({
+      morningBin: mBin,
+      demoRepoDir,
+      officeUrl: urls.officeUrl,
+      demo: opts.demo,
+      runCmd: run,
+    });
+    if (workerRun.ok && workerRun.verdict === "PASS") {
+      say(`  ✓ first mission verified: PASS${workerRun.receiptPath ? ` (${rel(workerRun.receiptPath)})` : ""}`);
+    } else if (workerRun.ok) {
+      say(`  · worker finished (verdict: ${workerRun.verdict || "check office"})`);
+    } else {
+      say(`  ⚠ demo worker exited ${workerRun.exitCode} — see output below; the office and worker link are still ready`);
+      say(tail(workerRun.output, 15));
+    }
+  }
+
+  say("");
+  say("Your self-hosted Session Twin office is running.");
+  say("");
+  say(`  Office login      ${urls.officeUrl}/login`);
+  say(`  Founder email     ${founder.email}`);
+  say(`  Password file     ${rel(PASSWORD_FILE)}  (mode 0600, readable only by you)`);
+  if (demoMission) {
+    say(`  Demo mission      ${urls.officeUrl}/missions/${demoMission.missionId}`);
+  }
+  if (workerRun?.receiptPath) {
+    say(`  Receipt ledger    ${rel(workerRun.receiptPath)}  (verdict: ${workerRun.verdict || "recorded"})`);
+  }
+  say("");
+  say("Next — connect your own repository:");
+  say(`  1. Open ${urls.officeUrl}/login, sign in, and register your repo (owner/name) in Setup.`);
+  say("  2. Hire an employee for that repo and give it a mission.");
+  say("  3. In your repo checkout, run:");
+  say(`       STWIN_ALLOW_SAME_UID_PARTICIPANT=1 STWIN_PARTICIPANT_SAME_UID=1 node ${mBin} watch`);
+  say("");
+  say("  Stop:   npm run selfhost:down    (keeps your data)");
+  say("  Reset:  npm run selfhost:reset   (wipes local database and .selfhost/)");
   return EXIT.OK;
 }
 
@@ -634,6 +740,9 @@ async function status() {
 
 const HELP = `npm run selfhost [-- options]      the whole Company OS on this machine
   up (default)   preflight, local Supabase stack, migrations, functions, founder, office
+  quickstart     up + auto-pair local worker on loopback + bundled demo repo & first verified mission
+    --demo                   use bundled scripted demo participant (no Claude sign-in required)
+    --no-demo-mission        auto-pair worker without running the bundled demo mission
     --founder-email <addr>   the founder account to create (default founder@example.com)
     --vendor-deps            serve the functions without downloading code at boot (see SELF-HOST.md)
     --api-port <n>           the local API's port (default ${API_PORT}); the worker connects to it
@@ -650,7 +759,8 @@ async function main() {
   try {
     opts = parseArgs(process.argv.slice(2));
     if (opts.cmd === "help") { say(HELP); return EXIT.OK; }
-    if (opts.cmd === "up") return await up(opts);
+    if (opts.cmd === "up") return (await up(opts)).code;
+    if (opts.cmd === "quickstart") return await quickstart(opts);
     if (opts.cmd === "down") return down();
     if (opts.cmd === "reset") return down({ reset: true });
     if (opts.cmd === "status") return await status();
