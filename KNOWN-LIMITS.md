@@ -794,3 +794,38 @@ tree that its README and SECURITY page point at. It is not copied here — two
 copies of one limit drift apart, and the runtime's page is the one its own
 suite and package carry. This page is the office's view of those limits; that
 page is the runtime's.
+
+## Added test files under pytest, vitest and mocha (2027-01-01)
+
+The office's `repo-tests` bar is the repository's own test command plus a guard
+that the mission did not change its tests. Until this change the guard allowed a
+NEW test file only under `node --test`, jest and ava, which load each test file
+on its own. Under pytest, vitest and mocha an added test file was a FAIL, so an
+honest fix that also added its regression test could not PASS there.
+
+- **What changed.** The guard now allows an added file named like a test under
+  pytest (including `python -m pytest` / `python3 -m pytest` in `scripts.test`),
+  vitest and mocha, with the same exclusions as before: an added `conftest.py`,
+  runner config, setup module, fixture data or `package.json` is still a FAIL,
+  and so is any edit, deletion or rename of a file the base had.
+- **Why that is not a hole.** pytest loads every collected file into one
+  process, so an added file can change what a base test sees. Measured before
+  this change: an added `test_a_patch.py` that rebound `tax.tax` made a wrong
+  deliverable's base exam green, and only the guard's refusal kept it from
+  PASS. Now, when the mission added a test file that pytest or vitest collects
+  and the graded run PASSed, stwin runs the base exam once more with every
+  added test file left out (`--ignore=<file>` for pytest, `--exclude=<file>`
+  for vitest). The PASS stands only if that rerun also passes and reports every
+  base obligation executed and passing. A rerun that fails is a FAIL; one that
+  cannot be measured is INCONCLUSIVE. The first run still collects the added
+  files, so an added test that fails still FAILs.
+- **mocha.** The guard allows the addition, but stwin reads no mocha report, so
+  a mocha check still grades INCONCLUSIVE for honest work, as decided earlier
+  (see *That last point is a decision, not a regression*). It is never PASS.
+- **Guard.** `packages/morning/test/an-added-test-under-pytest-vitest-or-mocha-is-graded-on-the-fix.test.js`:
+  42 cases on Linux with real pytest 9, vitest 5 and mocha 11.
+- **Still open.** An added file that is not named like a test the runner
+  collects (a helper module a base test imports, for one) is not left out of
+  the rerun; the existing S1, A1 and P1 checks cover the shadowing cases they
+  name, not every helper. unittest, tape, jasmine and a runner program still
+  allow no addition. macOS: NOT_MEASURED.
