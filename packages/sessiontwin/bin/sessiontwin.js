@@ -56,8 +56,17 @@ function capture(cmd, args, timeoutMs = 20_000) {
   return { code: r.status, stdout: r.stdout || "", stderr: r.stderr || "", error: r.error };
 }
 
+function cleanChildEnv(env = process.env) {
+  const out = {};
+  for (const [k, v] of Object.entries(env)) {
+    if (/^npm_/i.test(k)) continue;
+    out[k] = v;
+  }
+  return out;
+}
+
 function runInherited(cmd, args, cwd) {
-  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", env: process.env });
+  const r = spawnSync(cmd, args, { cwd, stdio: "inherit", env: cleanChildEnv() });
   if (r.error) throw r.error;
   return r.status ?? 1;
 }

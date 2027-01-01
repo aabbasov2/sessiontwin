@@ -113,7 +113,13 @@ function supabaseCmd() {
 
 function supabase(args, opts = {}) {
   const { cmd, pre } = supabaseCmd();
-  return run(cmd, [...pre, ...args], { timeoutMs: 1_800_000, ...opts });
+  const baseEnv = opts.env || process.env;
+  const env = {};
+  for (const [k, v] of Object.entries(baseEnv)) {
+    if (/^npm_config_package$/i.test(k)) continue;
+    env[k] = v;
+  }
+  return run(cmd, [...pre, ...args], { timeoutMs: 1_800_000, ...opts, env });
 }
 
 async function fetchJson(url, init = {}, timeoutMs = 30_000) {
