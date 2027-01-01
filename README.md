@@ -1,96 +1,57 @@
-# Session Twin — sessiontwin-verify
+# Session Twin
 
-**Your agent doesn't get to call itself done. Your committed check does.**
+**AI employees that can't mark their own work done.**
 
-![Claude tries to stop with the test red, the stop is refused, Claude fixes the code, the receipt says PASS](packages/stwin/docs/demo/stwin-demo.gif)
+A team that runs on the Claude Code subscription you already pay for. The self-hosted software is free under the AGPL; model usage is billed to your own Claude subscription or API key.
 
-**Quickstart: sessiontwin-verify, the done gate for Claude Code**
+You hire AI employees for roles across 18 departments, from Engineering and Product to Sales, Finance and Legal, and give them missions on your repositories. Everything that needs you waits in one **Needs You** queue. When a mission ends, a verifier process separate from the employee runs the check the mission names, and the mission comes with a receipt from a hash-chained ledger. The ledger is tamper-evident, not tamper-proof: an edit after the fact shows when the chain is recomputed, but it is not prevented.
 
-1. Install the plugin:
+**Try the hosted office:** [sessiontwin.ai](https://sessiontwin.ai) is invite-only for now. Join the waitlist there.
 
-   ```bash
-   claude plugin install sessiontwin-verify --marketplace sessiontwin/sessiontwin
-   ```
+## Why it exists
 
-2. Commit your check in `.stwin/done-when` (for example `npm test`):
+- **Roles you would otherwise hire people for.** The hire dialog offers 18 department templates, including Engineering (Backend Engineer, Frontend Engineer), Product (Product Manager), Design (UI Designer), Security (Security Engineer), Marketing, Sales (Account Executive), Customer Operations, Finance (Finance Lead) and Legal (Legal Drafts). Each employee is Claude Code, started on your machine by a small worker called `morning`.
+- **The hours lost checking whether "done" is really done.** Instead of re-reading an agent's work to decide whether it finished, you read the verdict a separate verifier recorded, with its evidence, and the receipt behind it.
+- **One place to answer your agents.** Decisions, plans to approve and credentials an employee asks for wait in Needs You, instead of being scattered across sessions.
 
-   ```bash
-   mkdir -p .stwin
-   echo "npm test" > .stwin/done-when
-   git add .stwin/done-when && git commit -m "stwin: done-when"
-   ```
+## What it does
 
-3. Start a new Claude Code session in that repository.
-
-When Claude tries to stop and that check is red on a clean copy of the committed
-work, the stop is refused, Claude is told which tests fail and sent back to
-work, and every verdict leaves a hash-chained receipt in `.stwin/receipts/`.
-The gate runs the repository's committed check at the end of every turn, with
-no permission prompt: enable it only in repositories you trust. Details in the
-[plugin README](packages/stwin/plugin/README.md) and
-[`packages/stwin`](packages/stwin/README.md).
+- **An office, not a chat.** Hire employees from department templates, assign missions on repositories you register by `owner/name`, and follow them in one place. Elena, the Chief of Staff, is the rail where you talk to the company and see what needs you.
+- **Verdicts the employee doesn't write.** When a mission ends, its *done-when* (for example your repository's own tests, with the test files guarded against edits) is run by a verifier process, not by the employee. The result is **PASS**, **FAIL**, **INCONCLUSIVE** or **ABANDONED**, recorded with its evidence. A PASS checked on your machine is labelled *worker-attested*.
+- **A record you can audit.** stwin, the governance runtime, freezes each mission's contract and records every effect proposed, authorised and resolved on a hash-chained ledger the employee cannot write to, so an edit after the fact shows.
+- **One approval queue.** Anything an employee needs from you — a decision, a plan to approve, a credential — waits in *Needs You*.
+- **Your machine, your subscription.** The office, the control plane and the database run locally. The only outside service a mission uses is the one Claude Code itself calls, under your login.
 
 An employee cannot mark its own work done, and the limits of that claim are published, not hidden: see [KNOWN-LIMITS.md](KNOWN-LIMITS.md). The five shell spellings that turn a composed check into one program forged a PASS when measured on 2026-10-24; that limit is closed, refused and guarded by a test since 2026-12-18. A deleted failing test plus an empty test file forged a PASS when measured on 2026-10-26; that limit is closed too, with its own guard. The four hook gaps that let a governed employee act ungoverned, recorded 2026-10-24, are closed; six more hook gaps recorded that day are not re-checked and stay UNVERIFIED. A qualifying unattended night has never run.
 
-Want the whole office of AI employees? It is self-hosted, further down:
-[The self-hosted office](#the-self-hosted-office).
+## Self-host quickstart
 
----
-
-## The self-hosted office
-
-Session Twin is also a web office where you hire AI employees, give them missions on
-your repositories, and answer what needs you from one queue, **Needs You**.
-Each employee is Claude Code on your own Claude subscription, started on your
-machine by a small worker called `morning`. A mission is done when the check it
-names passes in a separate process from the employee, and every governed effect
-is written to a tamper-evident, hash-chained ledger.
-
-## What you get
-
-- **An office, not a chat.** Hire employees from department templates, assign
-  missions on your repositories, and follow them in one place. Elena, the Chief
-  of Staff, is the rail where you talk to the company and see what needs you.
-- **Verdicts the employee doesn't write.** When a mission ends, its *done-when*
-  (for example your repository's own tests, with the test files guarded against
-  edits) is run by a verifier process, not by the employee. The result is
-  **PASS**, **FAIL**, **INCONCLUSIVE** or **ABANDONED**, recorded with its
-  evidence. A PASS checked on your machine is labelled *worker-attested*.
-- **A record you can audit.** stwin, the governance runtime, freezes each
-  mission's contract and records every effect proposed, authorised and resolved
-  on a hash-chained ledger the employee cannot write to, so an edit after the
-  fact shows.
-- **One approval queue.** Anything an employee needs from you — a decision, a
-  plan to approve, a credential — waits in *Needs You*.
-- **Your machine, your subscription.** The office, the control plane and the
-  database run locally. The only outside service a mission uses is the one
-  Claude Code itself calls, under your login.
-
-### Start the office
-
-You need Node 22+, Docker (running), git, Claude Code signed in
-(`claude auth status`), and about 4 GB of disk for the Docker images. From a
-clone of this repository:
+You need Node 22+, Docker (running), git, Claude Code signed in (`claude auth status`), and about 4 GB of disk for the Docker images. Linux is tested; see [Limitations](#limitations).
 
 ```bash
+git clone https://github.com/sessiontwin/sessiontwin.git
+cd sessiontwin
 npm install
 npm ci --prefix packages/morning    # the worker's dependencies
 npm run selfhost
 ```
 
-`npm run selfhost` checks the machine first (including that Claude Code is
-signed in) and names anything missing, then starts a local Supabase stack in
-Docker, applies every migration, serves the edge functions, creates the owner
-account and starts the office at <http://localhost:8787>. It ends by printing
-the next steps: sign in, connect the worker with
-`node packages/morning/bin/morning.js connect --api http://127.0.0.1:54321/functions/v1`,
-hire, assign.
+`npm run selfhost` checks the machine first (including that Claude Code is signed in) and names anything missing, then starts a local Supabase stack in Docker, applies every migration, serves the edge functions, creates the owner account and starts the office at <http://localhost:8787>. The first run downloads the Docker images and takes several minutes. It ends by printing the next steps:
 
-`npm run selfhost:down` stops it and keeps the data; `npm run selfhost:reset`
-deletes it. Every step, port and failure mode is in
-**[`SELF-HOST.md`](SELF-HOST.md)**.
+1. Open <http://localhost:8787/login>, tick the Terms checkbox, choose *Use password instead*, and sign in as the founder. The password is in `.selfhost/founder-password`. The first sign-in lands on a setup page that offers a macOS helper, even on Linux; skip it and use the terminal steps.
+2. Connect the worker from a git checkout of the repository your employees will work on: `node packages/morning/bin/morning.js connect --api http://127.0.0.1:54321/functions/v1` (add `--no-tty` if it is not an interactive terminal). Approve the code it prints in the office.
+3. In **Setup**, register that repository by `owner/name`. Then **Hire** an employee, open the employee in **Chat**, write the mission in *Instruct …*, choose how it will be known to be done, and **Send**.
+4. Start the worker: `STWIN_ALLOW_SAME_UID_PARTICIPANT=1 STWIN_PARTICIPANT_SAME_UID=1 node packages/morning/bin/morning.js watch`. Read [Security, in plain words](SELF-HOST.md#security-in-plain-words) before you set those two variables.
+
+`npm run selfhost:down` stops it and keeps the data; `npm run selfhost:reset` deletes it. Every step, port and failure mode is in **[`SELF-HOST.md`](SELF-HOST.md)**.
+
+**Just want the done gate for Claude Code?** The sessiontwin-verify plugin's home is [sessiontwin/sessiontwin-verify](https://github.com/sessiontwin/sessiontwin-verify).
+
+---
 
 ## The verifier on its own: sessiontwin-verify
+
+![Claude tries to stop with the test red, the stop is refused, Claude fixes the code, the receipt says PASS](packages/stwin/docs/demo/stwin-demo.gif)
 
 ```bash
 claude plugin install sessiontwin-verify --marketplace sessiontwin/sessiontwin
@@ -179,7 +140,7 @@ npm ci --prefix mcp && npm test --prefix mcp                              # the 
 See [`CONTRIBUTING.md`](CONTRIBUTING.md) for the toolchain, the gates and the
 contributor licence agreement.
 
-## Known limits
+## Limitations
 
 The full list, with reproductions, is in [KNOWN-LIMITS.md](KNOWN-LIMITS.md). In short:
 
@@ -191,6 +152,9 @@ The full list, with reproductions, is in [KNOWN-LIMITS.md](KNOWN-LIMITS.md). In 
   when the work is honest. Read that page before you trust a verdict.
 - **Receipts are local and unsigned.** The ledger is tamper-evident, not
   tamper-proof: an edit shows, it is not prevented.
+- **You run a machine.** Missions run on a computer you control, with Node 22+,
+  Docker and a signed-in Claude Code. The employees are not sandboxed: they run
+  as your user account (see [Security model, in short](#security-model-in-short)).
 - **Platforms.** Linux is tested. macOS is not yet measured; Windows is not
   supported.
 - **Self-host only.** This is one person's office on one machine, not a

@@ -74,9 +74,15 @@ npm run selfhost -- --founder-email you@yourcompany.com
 
 When it finishes it prints what to do next. In short:
 
-1. **Open the office** at <http://localhost:8787/login>. Sign in with the
-   founder email, choosing *Use password instead*. The password is in
-   `.selfhost/founder-password` (readable only by you).
+1. **Open the office** at <http://localhost:8787/login>. Tick the Terms
+   checkbox (sign-in does not continue without it), choose *Use password
+   instead*, and sign in with the founder email. The password is in
+   `.selfhost/founder-password` (readable only by you). If the page then asks
+   you to agree to the Terms, press **Agree and continue**.
+   The first sign-in lands on a setup page (`/onboarding/setup`, "Connect")
+   that offers a macOS helper download, even when the page is running on Linux.
+   You do not need that helper here: skip it and open <http://localhost:8787/os>,
+   then continue with the terminal steps below.
 2. **Connect the worker.** The worker is `morning`, `packages/morning` in this
    repository; it runs the missions on this machine. If it is not on your PATH,
    use the alias from [Get the worker](#get-the-worker). In a git checkout of
@@ -85,6 +91,11 @@ When it finishes it prints what to do next. In short:
    ```
    morning connect --api http://127.0.0.1:54321/functions/v1
    ```
+
+   `morning connect` needs a terminal. Run outside one (a script, CI, or
+   output redirected to a file), it stops with "morning connect shows a code
+   for you to approve, so it needs a terminal" — add `--no-tty` to print the
+   code anyway.
 
    It prints a code and a link to the office. Open the link, type the code it
    printed into the page (the link does not fill it in), press **Check code**,
@@ -104,8 +115,12 @@ When it finishes it prints what to do next. In short:
    `supabase/functions/_shared/os-brief-edge.ts`). The plane maps the role to
    one of the role files in morning's `employees/agents/`, or records that it
    has none (`supabase/functions/_shared/roster-map.ts`); the dialog does not
-   offer the other role files. Give the employee a mission on that repository,
-   then start the worker:
+   offer the other role files. Give the employee a mission on that repository:
+   open the employee in **Chat** (from **People**, click the employee), write
+   the mission in the *Instruct …* field, choose how it will be known to be
+   done under *How will we know it is done?* (for example *The repo's own tests
+   pass*), and press **Send**. The thread then says the mission is queued for
+   Claude Code on this machine. Then start the worker:
 
    ```
    STWIN_ALLOW_SAME_UID_PARTICIPANT=1 STWIN_PARTICIPANT_SAME_UID=1 morning watch
@@ -358,8 +373,8 @@ database and no `.selfhost/`):
   plane's `mission_detail` (PASS, from the verdict row), and the office's
   mission page. All 22 checks of the script held (exit 0).
 
-![The office's mission page showing PASS](docs/selfhost/office-mission-verdict-2026-10-24.png)
-![The verdict evidence the office shows](docs/selfhost/office-mission-evidence-2026-10-24.png)
+The screenshots of that run (the office's mission page showing PASS, and the
+verdict evidence it shows) are not included in this repository.
 
 The same path also closed twice earlier that day, before the final changes
 (mission `5abba715`). One run is one run: these show the path can close, not
