@@ -139,14 +139,14 @@ test("prepareDemoRepo creates a valid git checkout with origin sessiontwin/demo"
   }
 });
 
-test("findLatestReceipt locates receipt JSON and reads verdict", () => {
+test("findLatestReceipt locates receipt JSON and reads string or morning.receipt/1 verdict", () => {
   const tmp = mkdtempSync(join(tmpdir(), "st-receipt-"));
   try {
     const rdir = join(tmp, ".stwin", "receipts");
     mkdirSync(rdir, { recursive: true });
-    writeFileSync(join(rdir, "r-1.json"), JSON.stringify({ verdict: "PASS" }));
+    writeFileSync(join(rdir, "r-1.json"), JSON.stringify({ verdict: { word: "INCONCLUSIVE" } }));
     const found = findLatestReceipt(tmp);
-    assert.equal(found.verdict, "PASS");
+    assert.equal(found.verdict, "INCONCLUSIVE");
     assert.ok(found.path.endsWith("r-1.json"));
   } finally {
     rmSync(tmp, { recursive: true, force: true });

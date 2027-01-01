@@ -247,8 +247,14 @@ export function findLatestReceipt(demoRepoDir) {
   if (receiptFile) {
     try {
       const raw = readFileSync(receiptFile, "utf8");
-      const m = /"verdict"\s*:\s*"([A-Z_]+)"/.exec(raw);
-      if (m) verdict = m[1];
+      try {
+        const parsed = JSON.parse(raw);
+        if (typeof parsed?.verdict === "string") verdict = parsed.verdict;
+        else if (typeof parsed?.verdict?.word === "string") verdict = parsed.verdict.word;
+      } catch {
+        const m = /"verdict"\s*:\s*"([A-Z_]+)"/.exec(raw);
+        if (m) verdict = m[1];
+      }
     } catch { /* ignore */ }
   }
   return { path: receiptFile, verdict };
@@ -281,7 +287,7 @@ export function runDemoWorkerOnce({
   });
   const found = findLatestReceipt(demoRepoDir);
   const out = r.out || `${r.stdout || ""}${r.stderr || ""}`;
-  const verdictFromOut = /\bPASS\b/.test(out) ? "PASS" : (/\bFAIL\b/.test(out) ? "FAIL" : null);
+  const verdictFromOut = /\bINCONCLUSIVE\b/.test(out) ? "INCONCLUSIVE" : (/\bPASS\b/.test(out) ? "PASS" : (/\bFAIL\b/.test(out) ? "FAIL" : null));
   return {
     ok: r.code === 0,
     exitCode: r.code,
