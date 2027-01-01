@@ -28,6 +28,28 @@ An employee cannot mark its own work done, and the limits of that claim are publ
 
 You need Node 22+, Docker (running), git, Claude Code signed in (`claude auth status`), and about 4 GB of disk for the Docker images. Linux is tested; see [Limitations](#limitations).
 
+### One-command setup
+
+```bash
+npx sessiontwin
+```
+
+Or via shell installer:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sessiontwin/sessiontwin/main/install.sh | sh
+```
+
+Want to try the full loop without signing into Claude Code first? Pass `--demo` to run the bundled scripted demo participant (verified by the real, independent `stwin` verifier, producing a hash-chained, tamper-evident — not tamper-proof — receipt):
+
+```bash
+npx sessiontwin --demo
+```
+
+The one-command setup checks prerequisites, clones the repository into `~/.sessiontwin/app` (or uses your current checkout), installs dependencies, starts the local Supabase stack in Docker and the office at <http://localhost:8787>, creates your founder account (password in `.selfhost/founder-password`), pairs the local `morning` worker on loopback, registers the bundled demo repository, hires a demo employee, and runs the first demo mission to a verified receipt.
+
+### Manual setup (from a checkout)
+
 ```bash
 git clone https://github.com/sessiontwin/sessiontwin.git
 cd sessiontwin

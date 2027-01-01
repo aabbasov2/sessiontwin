@@ -54,7 +54,37 @@ goes on and prints `claude sign-in: NOT checked`; then check it yourself with
 npm run selfhost -- --preflight-only     # check this machine, start nothing
 ```
 
-## Start it
+## One-command quickstart
+
+Run a single command to check prerequisites, clone the repository (into `~/.sessiontwin/app` if you are not already in a checkout), install dependencies, start the local Supabase stack and office, create the founder account, pair the local `morning` worker on loopback, and run a bundled demo mission to a first verified receipt:
+
+```bash
+npx sessiontwin
+```
+
+Fallback shell installer:
+
+```bash
+curl -fsSL https://raw.githubusercontent.com/sessiontwin/sessiontwin/main/install.sh | sh
+```
+
+If Claude Code is not signed in yet and you want to verify the local office, control plane, worker link, and hash-chained, tamper-evident (not tamper-proof) receipt ledger first, pass `--demo`. That runs the bundled scripted demo participant (`packages/morning/demo/participant.js`, `cli://script`) instead of Claude Code:
+
+```bash
+npx sessiontwin --demo
+```
+
+From an existing checkout, the same one-command quickstart is:
+
+```bash
+npm run selfhost:quickstart
+# or with the bundled scripted demo participant:
+npm run selfhost:quickstart -- --demo
+```
+
+Auto-pairing runs **only** against loopback URLs (`127.0.0.1` / `localhost` / `::1`). To skip the bundled demo mission and only start the office + pair the worker, add `--no-demo-mission`.
+
+## Start it (manual path)
 
 From a checkout of this repository:
 

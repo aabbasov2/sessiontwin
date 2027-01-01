@@ -73,7 +73,8 @@
     "legal-check": "node scripts/legal-check.mjs",
     "test:mcp": "STWIN_SUPABASE_REF=exampleprojectref000 node --test mcp/test/*.test.js",
     "qualifying-night": "bash scripts/qualifying-night.sh",
-    "check:chain-legacy": "npm run test:all && npm run test:supabase && npm run check:migrations && npm run check:local-plane && npm run e2e && npm run e2e:auth && npm run e2e:github-webhook && npm run e2e:super-agent && npm run e2e:brain && npm run e2e:customer-ops && npm run e2e:self-build && npm run e2e:os && npm run e2e:hub && npm run e2e:machine-advance && npm run e2e:supabase-plane && npm run e2e:supabase-plane-os && npm run test:mcp && npm run verify"
+    "check:chain-legacy": "npm run test:all && npm run test:supabase && npm run check:migrations && npm run check:local-plane && npm run e2e && npm run e2e:auth && npm run e2e:github-webhook && npm run e2e:super-agent && npm run e2e:brain && npm run e2e:customer-ops && npm run e2e:self-build && npm run e2e:os && npm run e2e:hub && npm run e2e:machine-advance && npm run e2e:supabase-plane && npm run e2e:supabase-plane-os && npm run test:mcp && npm run verify",
+    "selfhost:quickstart": "node bin/selfhost.mjs quickstart"
   },
   "dependencies": {
     "@rive-app/canvas": "^2.60.0",

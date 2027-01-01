@@ -1,7 +1,6 @@
 {
   "name": "@sessiontwin/morning",
   "version": "0.1.0",
-  "private": true,
   "description": "Verified agent runs on your repo. Your Claude subscription. We check the work.",
   "type": "module",
   "bin": {
@@ -42,5 +41,14 @@
     "ai-agents",
     "verification"
   ],
-  "license": "AGPL-3.0-only"
+  "license": "AGPL-3.0-only",
+  "publishConfig": {
+    "access": "public"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sessiontwin/sessiontwin.git",
+    "directory": "packages/morning"
+  },
+  "homepage": "https://github.com/sessiontwin/sessiontwin#readme"
 }

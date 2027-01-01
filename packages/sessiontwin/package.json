@@ -1,0 +1,31 @@
+{
+  "name": "sessiontwin",
+  "version": "0.1.0",
+  "description": "One-command local installer for the Session Twin self-hosted Company OS.",
+  "type": "module",
+  "license": "AGPL-3.0-only",
+  "bin": {
+    "sessiontwin": "./bin/sessiontwin.js"
+  },
+  "files": [
+    "bin/",
+    "lib/",
+    "README.md"
+  ],
+  "engines": {
+    "node": ">=22"
+  },
+  "repository": {
+    "type": "git",
+    "url": "https://github.com/sessiontwin/sessiontwin.git",
+    "directory": "packages/sessiontwin"
+  },
+  "homepage": "https://github.com/sessiontwin/sessiontwin#readme",
+  "keywords": [
+    "sessiontwin",
+    "claude-code",
+    "ai-agents",
+    "self-hosted",
+    "verification"
+  ]
+}

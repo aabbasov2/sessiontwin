@@ -67,7 +67,7 @@ export function nodeMajor(version) {
  * NaN major cannot slip through `>=` (rule 11: `x >= NaN` is false, and
  * `!(x < MIN)` with NaN is true — the second form would PASS on garbage).
  */
-export function preflightRefusals(probe) {
+export function preflightRefusals(probe, { demo = false } = {}) {
   const out = [];
   const major = nodeMajor(probe?.nodeVersion);
   if (!Number.isFinite(major) || major < MIN_NODE_MAJOR) {
@@ -96,18 +96,26 @@ export function preflightRefusals(probe) {
       fix: "Start Docker Desktop, or on Linux `sudo systemctl start docker` (or `sudo dockerd &`), then run this again.",
     });
   }
-  if (!probe?.claude?.found) {
+  if (!demo) {
+    if (!probe?.claude?.found) {
+      out.push({
+        what: "claude",
+        why: "Claude Code is not on PATH (`claude`). Your employees run as Claude Code on this machine, with your subscription.",
+        fix: "Install Claude Code (npm install -g @anthropic-ai/claude-code), sign in once with `claude`, and run this again.",
+      });
+    }
+    if (probe?.claude?.found && probe.claude.signedIn === false) {
+      out.push({
+        what: "claude",
+        why: "Claude Code is installed but not signed in (`claude auth status` says loggedIn: false). Your employees run as Claude Code on this machine, with your subscription.",
+        fix: "Sign in once (`claude auth login`, or run `claude`), check with `claude auth status`, and run this again.",
+      });
+    }
+  } else if (probe?.python3 && probe.python3.found === false) {
     out.push({
-      what: "claude",
-      why: "Claude Code is not on PATH (`claude`). Your employees run as Claude Code on this machine, with your subscription.",
-      fix: "Install Claude Code (npm install -g @anthropic-ai/claude-code), sign in once with `claude`, and run this again.",
-    });
-  }
-  if (probe?.claude?.found && probe.claude.signedIn === false) {
-    out.push({
-      what: "claude",
-      why: "Claude Code is installed but not signed in (`claude auth status` says loggedIn: false). Your employees run as Claude Code on this machine, with your subscription.",
-      fix: "Sign in once (`claude auth login`, or run `claude`), check with `claude auth status`, and run this again.",
+      what: "python3",
+      why: "python3 is not on PATH (needed by the bundled unittest demo repository).",
+      fix: "Install Python 3, or pass --no-demo-mission to skip the bundled demo mission.",
     });
   }
   if (probe?.morning?.found !== true) {
