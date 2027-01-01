@@ -7,7 +7,9 @@
  * AND added a regression test for it — what a careful engineer does — was
  * graded FAIL. The guard now carries `allow_added`: a NEW file that is named
  * like a test is allowed, but only when every runner the command starts loads
- * each test file on its own (`node --test`, jest, ava), and never a file that
+ * each test file on its own (`node --test`, jest, ava) — or, since 2027-01-01,
+ * pytest, vitest or mocha, whose added test files stwin leaves out of a second
+ * run of the base exam — and never a file that
  * is an input of the run (a config, a setup module, fixture data, package.json)
  * or the very file the command names but base lacks.
  *
@@ -84,7 +86,7 @@ describe("node --test: a fix that adds its own regression test is graded on the 
   const test = "node --test test/*.test.js";
 
   it("names the runners that isolate test files", () => {
-    assert.deepEqual([...ISOLATING_RUNNERS], ["node --test", "jest", "ava"]);
+    assert.deepEqual([...ISOLATING_RUNNERS], ["node --test", "jest", "ava", "pytest", "vitest", "mocha"]);
   });
 
   it("the source fixed AND a new test file added: the guard PASSes and names the added file", () => {
@@ -143,7 +145,10 @@ describe("node --test: a fix that adds its own regression test is graded on the 
 });
 
 describe("a runner that shares one process across files allows no addition", () => {
-  for (const test of ["mocha", "node test/run.test.js", "node --test --test-isolation=none test/*.test.js", "vitest run", "node --test test/*.test.js && mocha"]) {
+  // mocha and vitest left this list on 2027-01-01: their additions are allowed,
+  // and stwin reruns the base exam without the added test files (see
+  // an-added-test-under-pytest-vitest-or-mocha-is-graded-on-the-fix.test.js).
+  for (const test of ["node test/run.test.js", "node --test --test-isolation=none test/*.test.js", "python3 -m unittest discover -s tests -t . -q"]) {
     it(`\`${test}\`: no allow_added, so an added test file is a FAIL`, () => {
       const { repo, baseRev } = repoWith(test);
       const plan = repoTestsGuardPlan(repo);

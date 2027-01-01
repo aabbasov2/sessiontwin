@@ -1830,15 +1830,30 @@ export function repoTestsGuardPlan(repo, pkg = readPackage(repo)) {
  * The runners that load every test file in isolation: `node --test` runs each
  * file in its own child process (unless test isolation is switched off), jest
  * gives each file its own module registry and global context, and ava runs
- * each file in its own worker. mocha, tape, jasmine, pytest, unittest, vitest
- * (whose `isolate` can be turned off from a config this machine does not
- * evaluate) and a runner program share one process across files: an added
- * file there can patch what an existing test sees, so no addition is allowed.
+ * each file in its own worker. tape, jasmine, unittest and a runner program
+ * share one process across files: an added file there can patch what an
+ * existing test sees, so no addition is allowed.
+ *
+ * pytest, vitest and mocha also share one process across files, and their
+ * additions ARE allowed (2027-01-01): stwin's exam reruns the base exam with
+ * every test file the mission added left out, and a PASS needs that run too
+ * (stwin src/verify.js, "added test files left out"). mocha is on this list
+ * for the guard only; stwin reads no mocha report, so a mocha check still
+ * grades INCONCLUSIVE, never PASS.
  */
-export const ISOLATING_RUNNERS = Object.freeze(["node --test", "jest", "ava"]);
+export const ISOLATING_RUNNERS = Object.freeze(["node --test", "jest", "ava", "pytest", "vitest", "mocha"]);
 
 function runnerIsolatesFiles(prog, args) {
   if (prog === "jest" || prog === "ava") return true;
+  // 2027-01-01: pytest, vitest and mocha share one process across files, so an
+  // added file CAN reach the run of a base file. Their additions are allowed
+  // because stwin grades the base exam twice when the mission added a test
+  // file: once as the runner collects it, and once with every added test file
+  // left out (`--ignore` / `--exclude`). A PASS needs both, so an added file
+  // that makes a base test pass is caught by the run that never loads it, and
+  // an added test that fails is caught by the run that does.
+  if (prog === "pytest" || prog === "vitest" || prog === "mocha") return true;
+  if ((prog === "python" || prog === "python3") && args[0] === "-m" && args[1] === "pytest") return true;
   if (prog === "node") {
     if (!args.includes("--test")) return false;
     return !args.some((a) => /^--(experimental-)?test-isolation(=|$)/.test(a) && !/=process$/.test(a));

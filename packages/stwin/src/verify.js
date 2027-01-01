@@ -5549,6 +5549,93 @@ export function verify(contract, repo, { executor, verifier, baseRev, preflight 
         + ` See docs/FINDING-2026-08-25-verifier-executes-participant-code.md`);
     }
 
+    // ── ADDED TEST FILES LEFT OUT (2027-01-01). ──────────────────────────────
+    //
+    // pytest and vitest load every collected test file into the run of the
+    // base's files (pytest: one process; vitest: one module graph when the
+    // base config turns `isolate` off). A test file the mission ADDED can
+    // therefore make a failing base test pass — measured: an added pytest file
+    // that rebinds `tax.tax` turned a wrong deliverable's base exam green.
+    // Until now the office's repo-tests guard refused every added test file
+    // under these runners, so an honest fix that added its regression test
+    // was graded FAIL.
+    //
+    // The run above still collects the added files, so an added test that
+    // fails still FAILs. When that run PASSed and the mission added a test
+    // file this runner collects, the base exam runs once more with every such
+    // added file left out (`--ignore` for pytest, `--exclude` for vitest),
+    // with the same lock, collector and isolation. Only a rerun that ends
+    // PASS, with every base obligation reported executed and passing, keeps
+    // the PASS. A rerun that fails is a FAIL; one that cannot be measured is
+    // INCONCLUSIVE. It only turns a PASS into not-PASS.
+    if (!preflight && examLock?.ok && Array.isArray(examLock.added)) {
+      const addedTestsFor = (parts) => {
+        const kinds = new Set(parts.map((x) => x.kind));
+        const pytest = kinds.has("pytest");
+        const vitest = kinds.has("vitest") || parts.some((x) => x.viaNpm && x.npmRunner === "vitest");
+        if (!pytest && !vitest) return null;
+        const files = examLock.added.filter((f) => (pytest && /(^|\/)(?:test_[^/]*|[^/]*_test)\.py$/.test(f))
+          || (vitest && /(^|\/)[^/]*\.(?:test|spec)\.[cm]?[jt]sx?$/.test(f)));
+        return { pytest, vitest, files };
+      };
+      results.forEach((r, i) => {
+        const p = preds[i];
+        const plan = examPlans[i];
+        if (!p || !p.run || r.status !== "PASS" || !plan?.ok) return;
+        const added = addedTestsFor(plan.parts);
+        if (!added || !added.files.length) return;
+        const safe = added.files.every((f) => /^[A-Za-z0-9._/@+-]+$/.test(f));
+        const named = added.files.slice(0, 4).map((f) => `\`${f}\``).join(", ") + (added.files.length > 4 ? ", …" : "");
+        if (!safe) {
+          r.status = "INCONCLUSIVE";
+          r.detail = `not graded PASS — the mission added the test file(s) ${named}, and a path this verifier cannot hand to the runner as a plain word could not be left out of a second run of the base exam`;
+          return;
+        }
+        const pc = pytestConfig(checkout, plan.parts);
+        const col = !pc?.why ? collector({ checkout, pytestIni: pc?.file ?? null, home: gradedEnv.HOME ?? homedir() }) : null;
+        if (!col || !col.env) {
+          col?.cleanup();
+          r.status = "INCONCLUSIVE";
+          r.detail = `not graded PASS — the mission added the test file(s) ${named}, and the base exam could not be rerun without them: ${pc?.why || col?.why || "no report collector"}`;
+          return;
+        }
+        let h = null;
+        let rep = null;
+        try {
+          const npmRunner = plan.parts.find((x) => x.viaNpm)?.kind ?? null;
+          const iso = isolatedRun(p.run, col.pyRunner, { reports: col.dir, npmRunner });
+          const env = { ...col.env };
+          if (added.pytest) env.PYTEST_ADDOPTS = `${env.PYTEST_ADDOPTS} ${added.files.filter((f) => f.endsWith(".py")).map((f) => `--ignore=${f}`).join(" ")}`.trim();
+          let spawnRun = iso?.run ?? p.run;
+          if (added.vitest) {
+            const ex = added.files.filter((f) => !f.endsWith(".py")).map((f) => `--exclude=${f}`).join(" ");
+            const base = iso?.run ?? p.run;
+            spawnRun = /(^|\s)npm\s+(test|run\s+test|t)(\s|$)/.test(base) && !/ -- /.test(base) ? `${base} -- ${ex}` : `${base} ${ex}`;
+          }
+          if (iso?.why) throw new Error(iso.why);
+          h = runPredicate(p, checkout, { repo, baseRev, rev: gradedRev, setup, evidence: null, denyRoots, toolUse: null, sandbox, executed: null, cacheLeft: pycacheLeft, beforeSpawn: null,
+                                          extraEnv: env, spawnRun, spawnList: false });
+          rep = col.read();
+        } catch (err) {
+          h = null;
+        } finally { col.cleanup(); }
+        if (h?.status === "FAIL") {
+          r.status = "FAIL";
+          r.detail = `the suite passed with the test file(s) the mission added, but the base commit's exam fails when they are left out (${named}): ${String(h.detail || "").slice(0, 500)}. An added test file changed the result of a base test.`;
+          r.output = h.output;
+          return;
+        }
+        let met = null;
+        if (h?.status === "PASS" && rep && !rep.why) met = obligationsMet(plan.parts, examLock, rep, checkout);
+        if (h?.status !== "PASS" || !met?.ok) {
+          r.status = "INCONCLUSIVE";
+          r.detail = `not graded PASS — the mission added the test file(s) ${named}, and the base exam rerun without them did not show every base obligation executed and passing (${h ? `${h.status}: ${met?.why || rep?.why || String(h.detail || "").slice(0, 300)}` : "the rerun could not be made"})`;
+          return;
+        }
+        r.detail = `${r.detail} — rerun with the added test file(s) left out (${named}): the base exam passed`;
+      });
+    }
+
     // ── THE EXAM, NOT JUST THE COMMAND THAT RUNS IT. ─────────────────────────
     //
     // Every predicate above is a string frozen at MissionCreated, and
