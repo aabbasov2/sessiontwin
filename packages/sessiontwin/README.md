@@ -1,5 +1,7 @@
 # sessiontwin
 
+> **Not yet published to npm.** Until it is, use `curl -fsSL https://raw.githubusercontent.com/sessiontwin/sessiontwin/main/install.sh | sh` (add `-s -- --demo` for the demo). Do not run `npx sessiontwin` yet.
+
 One-command local setup for the Session Twin self-hosted Company OS.
 
 ## Usage

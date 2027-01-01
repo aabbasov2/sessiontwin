@@ -59,19 +59,15 @@ npm run selfhost -- --preflight-only     # check this machine, start nothing
 Run a single command to check prerequisites, clone the repository (into `~/.sessiontwin/app` if you are not already in a checkout), install dependencies, start the local Supabase stack and office, create the founder account, pair the local `morning` worker on loopback, and run a bundled demo mission to a first verified receipt:
 
 ```bash
-npx sessiontwin
-```
-
-Fallback shell installer:
-
-```bash
 curl -fsSL https://raw.githubusercontent.com/sessiontwin/sessiontwin/main/install.sh | sh
 ```
+
+<!-- npx sessiontwin: re-enable once the `sessiontwin` package is published to npm. -->
 
 If Claude Code is not signed in yet and you want to verify the local office, control plane, worker link, and hash-chained, tamper-evident (not tamper-proof) receipt ledger first, pass `--demo`. That runs the bundled scripted demo participant (`packages/morning/demo/participant.js`, `cli://script`) instead of Claude Code:
 
 ```bash
-npx sessiontwin --demo
+curl -fsSL https://raw.githubusercontent.com/sessiontwin/sessiontwin/main/install.sh | sh -s -- --demo
 ```
 
 From an existing checkout, the same one-command quickstart is:
